@@ -48,18 +48,27 @@ export class Sheets {
   async read() {
     const metadata = await this.request('?fields=sheets(properties(sheetId,title,gridProperties(rowCount)))');
     const sheets = Object.fromEntries(metadata.sheets.map((sheet) => [sheet.properties.title, sheet.properties]));
-    if (Object.keys(headers).some((title) => !sheets[title])) throw new HttpError(503, 'The guest-list tabs need checking.');
+    const guestTitle = sheets['Guest Invites'] ? 'Guest Invites' : 'Guests';
+    const guestOffset = guestTitle === 'Guest Invites' ? 0 : 9;
+    const guestHeaders = guestTitle === 'Guest Invites'
+      ? ['Guest ID', 'Household ID', 'Display name', 'Guest type', 'Plus-one for guest ID', 'Plus-one offered', 'Attendance', 'Confirmed Invite', 'Updated at']
+      : headers.Guests;
+    if ([guestTitle, 'Invites', 'Responses'].some((title) => !sheets[title])) throw new HttpError(503, 'The guest-list tabs need checking.');
     const params = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
-    for (const [title, end] of [['Guests', 'R'], ['Invites', 'G'], ['Responses', 'K']]) params.append('ranges', `${title}!A1:${end}${sheets[title].gridProperties.rowCount}`);
+    for (const [title, end] of [[guestTitle, guestOffset ? 'R' : 'I'], ['Invites', 'G'], ['Responses', 'K']]) params.append('ranges', `${title.includes(' ') ? `'${title}'` : title}!A1:${end}${sheets[title].gridProperties.rowCount}`);
     const result = await this.request(`/values:batchGet?${params}`);
     const tables = {};
     Object.keys(headers).forEach((title, index) => {
       const values = result.valueRanges[index]?.values || [];
-      const offset = title === 'Guests' ? 9 : 0;
-      if (headers[title].some((header, column) => values[0]?.[offset + column] !== header)) throw new HttpError(503, 'The guest-list columns need checking.');
-      tables[title] = values.slice(1).map((row, rowIndex) => ({ _row: rowIndex + 1, ...Object.fromEntries(headers[title].map((header, column) => [header, row[offset + column] ?? ''])) })).filter((row) => headers[title].some((header) => row[header] !== '' && row[header] !== false));
+      const offset = title === 'Guests' ? guestOffset : 0;
+      const fields = title === 'Guests' ? guestHeaders : headers[title];
+      if (fields.some((header, column) => values[0]?.[offset + column] !== header)) throw new HttpError(503, 'The guest-list columns need checking.');
+      tables[title] = values.slice(1).map((row, rowIndex) => ({ _row: rowIndex + 1, ...Object.fromEntries(fields.map((header, column) => {
+        const value = row[offset + column] ?? '';
+        return [header, ['Guest ID', 'Household ID', 'Plus-one for guest ID'].includes(header) ? String(value) : value];
+      })) })).filter((row) => fields.some((header) => row[header] !== '' && row[header] !== false));
     });
-    return { guests: tables.Guests, invites: tables.Invites, responses: tables.Responses, guestSheetId: sheets.Guests.sheetId, responseSheetId: sheets.Responses.sheetId, responseRowCount: sheets.Responses.gridProperties.rowCount };
+    return { guests: tables.Guests, invites: tables.Invites, responses: tables.Responses, guestSheetId: sheets[guestTitle].sheetId, guestColumns: { attendance: guestOffset + 6, updatedAt: guestOffset + (guestOffset ? 7 : 8), name: guestOffset + 2 }, responseSheetId: sheets.Responses.sheetId, responseRowCount: sheets.Responses.gridProperties.rowCount };
   }
 
   async write(requests) {

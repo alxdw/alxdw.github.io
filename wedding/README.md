@@ -26,6 +26,14 @@ Until present, each image uses a local SVG placeholder. Change filenames and the
 
 ## Prepare the existing Google Sheet
 
+### Current layout (30 November 2026)
+
+**Guests** is the master invitation planning list. **Guest Invites** now holds the live RSVP guest records: A Guest ID, B Household ID, C Display name, D Guest type, E Plus-one for guest ID, F Plus-one offered, G Attendance, H Confirmed Invite, I Updated at, J Texted. IDs and parent references are normalised to strings by the backend, including numeric sheet cells. Attendance writes target G and I independently, preserving H. The adapter falls back to the legacy Guests J:R layout only when Guest Invites is absent.
+
+**Invites** uses the existing numeric household assignments from Guest Invites. Column H contains each generated personal URL; D contains its SHA-256 hash. Column G flags households marked Confirmed Invite = N and records any pending deployment. These flags are planning notes, not access controls: use Link revoked? to disable a link. Keep the sheet private because column H contains usable invitation credentials. The existing test invitation is retained separately.
+
+The instructions below describe the original legacy layout and deployment. Use the current columns above for this workbook.
+
 Spreadsheet: `1hCBZGI-zUqS1re1IkxozXr--rFxLbNvRXjlgb3XA5vk`. The code checks these tab names and headers before writing. Preserve column order. Legacy guest columns A:I and their totals are not written by the backend; **Guests!P is the live attendance field**.
 
 1. In **Invites**, use one pre-created household ID per invitation (H0001–H0050). B is a human-readable label, C an optional greeting.

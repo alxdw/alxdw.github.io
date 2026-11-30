@@ -3,8 +3,8 @@
 import { randomBytes, createHash } from 'node:crypto';
 
 const householdId = process.argv[2];
-if (!/^H\d{4}$/.test(householdId || '')) {
-  console.error('Usage: node wedding/tools/create-link.mjs H0001');
+if (!/^(?:H\d{4}|[1-9]\d*)$/.test(householdId || '')) {
+  console.error('Usage: node wedding/tools/create-link.mjs <household-id> (e.g. 1 or H0001)');
   process.exit(1);
 }
 const token = randomBytes(32).toString('base64url');

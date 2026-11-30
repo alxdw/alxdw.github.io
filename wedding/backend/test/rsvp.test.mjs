@@ -204,6 +204,31 @@ test('Sheets adapter respects actual sheet IDs, bounded ranges and row offsets',
   assert.equal(write.requests.at(-1).updateCells.range.sheetId, 102);
 });
 
+test('Guest Invites uses numeric IDs and writes attendance without overwriting confirmation', async () => {
+  const fields = ['Guest ID', 'Household ID', 'Display name', 'Guest type', 'Plus-one for guest ID', 'Plus-one offered', 'Attendance', 'Confirmed Invite', 'Updated at'];
+  const calls = [];
+  const client = new Sheets({ SPREADSHEET_ID: 'test-sheet' }, async (url, options) => {
+    calls.push({ url, options });
+    if (url.includes('/values:batchGet')) return Response.json({ valueRanges: [
+      { values: [fields, [7, 5, 'Jamie', 'Named guest', '', 'Yes', 'Not responded', 'Y'], [104, 5, '', 'Plus-one', 7, 'No', 'Not responded', 'Y']] },
+      { values: [['Household ID', 'Attendees', 'Greeting', 'Token hash', 'Link issued at', 'Link revoked?', 'Setup notes'], [5, 'Jamie', '', await sha256(token), '', false]] },
+      { values: [['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID']] },
+    ] });
+    return Response.json({ sheets: ['Guests', 'Guest Invites', 'Invites', 'Responses'].map((title, index) => ({ properties: { title, sheetId: 100 + index, gridProperties: { rowCount: 200 } } })) });
+  });
+  client.accessToken = 'test-access'; client.expires = Date.now() + 60000;
+  const data = await client.read();
+  assert.equal(data.guestSheetId, 101);
+  assert.equal(data.guests[1]['Plus-one for guest ID'], '7');
+  assert.equal(new URL(calls[1].url).searchParams.getAll('ranges')[0], "'Guest Invites'!A1:I200");
+  const group = await resolveInvitation(data, token);
+  assert.equal(publicInvitation(group).guests[0].plusOne.id, '104');
+  const writes = buildWrites(data, group, validateReply(group, no()));
+  const guestWrites = writes.filter(w => w.updateCells?.range.sheetId === 101);
+  assert.deepEqual(guestWrites.map(w => w.updateCells.range.startColumnIndex), [6, 8, 6, 8]);
+  assert.ok(guestWrites.every(w => w.updateCells.range.endColumnIndex === w.updateCells.range.startColumnIndex + 1));
+});
+
 test('Google fetch preserves the receiver required by the Worker runtime', async () => {
   const client = new Sheets({ SPREADSHEET_ID: 'test-sheet' }, async function () {
     assert.equal(this, globalThis);

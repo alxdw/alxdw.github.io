@@ -103,9 +103,15 @@ export function buildWrites(data, group, reply, now = new Date().toISOString()) 
     const status = guest['Guest type'] === 'Plus-one'
       ? plus ? 'Attending' : 'Not attending'
       : reply.guestIds.includes(guest['Guest ID']) ? 'Attending' : 'Declined';
-    writes.push(cellWrite(data.guestSheetId, guest._row, 15, [status, now]));
+    const columns = data.guestColumns || { attendance: 15, updatedAt: 16, name: 11 };
+    if (columns.updatedAt === columns.attendance + 1) {
+      writes.push(cellWrite(data.guestSheetId, guest._row, columns.attendance, [status, now]));
+    } else {
+      writes.push(cellWrite(data.guestSheetId, guest._row, columns.attendance, [status]));
+      writes.push(cellWrite(data.guestSheetId, guest._row, columns.updatedAt, [now]));
+    }
     // Preserve the last supplied plus-one name on declines. Blank is valid on acceptance.
-    if (plus) writes.push(cellWrite(data.guestSheetId, guest._row, 11, [plus.name]));
+    if (plus) writes.push(cellWrite(data.guestSheetId, guest._row, columns.name, [plus.name]));
   }
   const address = reply.address || {};
   const values = [group.householdId, reply.summary, address.recipient || '', address.line1 || '', address.line2 || '', address.city || '', address.region || '', address.postcode || '', address.country || '', now, reply.submissionId];
