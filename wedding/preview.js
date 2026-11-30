@@ -3,7 +3,7 @@ let response = null;
 export async function previewApi(path, body) {
   if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) throw new Error('Preview is local-only.');
   if (path === 'invitation') return {
-    householdId: 'PREVIEW', greeting: 'FOR JAMIE & MORGAN',
+    householdId: 'PREVIEW', greeting: 'FOR JAMIE & MORGAN', supportsWhatsAppInvite: true,
     guests: [
       { id: 'preview-jamie', name: 'Jamie', plusOne: { id: 'preview-plus-one', name: '' } },
       { id: 'preview-morgan', name: 'Morgan', plusOne: null },

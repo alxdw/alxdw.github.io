@@ -79,6 +79,9 @@ test('declines need no address; UK acceptance needs postcode; international post
   assert.throws(() => validateReply(group, yes({ address: { ...address, postcode: '' } })), { status: 400 });
   assert.equal(validateReply(group, yes({ address: { ...address, country: 'Ireland', postcode: '' } })).summary, 'Yes');
   assert.throws(() => validateReply(group, yes({ address: { ...address, line1: ' ' } })), { status: 400 });
+  assert.throws(() => validateReply(group, yes({ address: null })), { status: 400 });
+  assert.throws(() => validateReply(group, yes({ whatsAppInvite: true })), { status: 400 });
+  assert.throws(() => validateReply(group, { ...no(), whatsAppInvite: true }), { status: 400 });
 });
 
 test('atomic writes update only household rows; input resembling formulas stays literal text', async () => {
@@ -176,7 +179,7 @@ test('Google service-account JWT is signed correctly and access tokens are reuse
 test('Sheets adapter respects actual sheet IDs, bounded ranges and row offsets', async () => {
   const guestHeaders = ['Guest ID', 'Household ID', 'Display name', 'Guest type', 'Plus-one for guest ID', 'Plus-one offered', 'Attendance', 'Updated at', 'Setup notes'];
   const inviteHeaders = ['Household ID', 'Attendees', 'Greeting', 'Token hash', 'Link issued at', 'Link revoked?', 'Setup notes'];
-  const responseHeaders = ['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID'];
+  const responseHeaders = ['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID', 'Invitation delivery'];
   const calls = [];
   const client = new Sheets({ SPREADSHEET_ID: 'test-sheet' }, async (url, options) => {
     calls.push({ url, options });
@@ -195,7 +198,7 @@ test('Sheets adapter respects actual sheet IDs, bounded ranges and row offsets',
   assert.equal(data.guests[0]._row, 1);
   assert.equal(data.guests[0]['Guest ID'], 'G7');
   assert.equal(data.invites[0]['Link revoked?'], false);
-  assert.deepEqual(new URL(calls[1].url).searchParams.getAll('ranges'), ['Guests!A1:R123', 'Invites!A1:G123', 'Responses!A1:K123']);
+  assert.deepEqual(new URL(calls[1].url).searchParams.getAll('ranges'), ['Guests!A1:R123', 'Invites!A1:G123', 'Responses!A1:L123']);
   const group = await resolveInvitation(data, token);
   await client.write(buildWrites(data, group, validateReply(group, no())));
   const write = JSON.parse(calls[2].options.body);
@@ -212,7 +215,7 @@ test('Guest Invites uses numeric IDs and writes attendance without overwriting c
     if (url.includes('/values:batchGet')) return Response.json({ valueRanges: [
       { values: [fields, [7, 5, 'Jamie', 'Named guest', '', 'Yes', 'Not responded', 'Y'], [104, 5, '', 'Plus-one', 7, 'No', 'Not responded', 'Y']] },
       { values: [['Household ID', 'Attendees', 'Greeting', 'Token hash', 'Link issued at', 'Link revoked?', 'Setup notes'], [5, 'Jamie', '', await sha256(token), '', false]] },
-      { values: [['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID']] },
+      { values: [['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID', 'Invitation delivery']] },
     ] });
     return Response.json({ sheets: ['Guests', 'Guest Invites', 'Invites', 'Responses'].map((title, index) => ({ properties: { title, sheetId: 100 + index, gridProperties: { rowCount: 200 } } })) });
   });

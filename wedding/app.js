@@ -58,7 +58,7 @@ function show(view, { navigate = true, focus = true } = {}) {
   currentView = view;
   for (const name of views) $(`${name}-view`).hidden = name !== view;
   $('progress').hidden = ['welcome', 'thanks'].includes(view);
-  $('step-label').textContent = view === 'guests' ? '1 of 2 · Your guests' : view === 'address' ? '2 of 2 · Your address' : 'Your reply';
+  $('step-label').textContent = view === 'guests' ? '1 of 2 · Your guests' : view === 'address' ? '2 of 2 · Invitation delivery' : 'Your reply';
   if (navigate) history.pushState(null, '', `#${view}`);
   if (focus) {
     $(`${view}-title`).focus({ preventScroll: true });
@@ -68,7 +68,7 @@ function show(view, { navigate = true, focus = true } = {}) {
   if (view === 'address') {
     const attendingCount = selectedGuests().reduce((count, guest) => count + 1 + Number(!!choices.get(guest.id).plusCheck?.checked), 0);
     $('send-acceptance').firstChild.textContent = attendingCount === 1 ? 'Send my reply ' : 'Send our reply ';
-    void startAutocomplete();
+    updateDeliveryFields();
   }
 }
 
@@ -143,11 +143,13 @@ function addressValues() {
 }
 
 function payload(answer) {
+  const whatsAppInvite = answer === 'yes' && $('whatsapp-invite')?.checked;
   const data = {
     answer,
     guestIds: answer === 'yes' ? selectedGuests().map((guest) => guest.id) : [],
     plusOnes: answer === 'yes' ? selectedGuests().filter((guest) => choices.get(guest.id).plusCheck?.checked).map((guest) => ({ id: guest.plusOne.id, name: choices.get(guest.id).plusName.value.trim() })) : [],
-    address: answer === 'yes' ? addressValues() : null,
+    address: answer === 'yes' && !whatsAppInvite ? addressValues() : null,
+    ...(whatsAppInvite ? { whatsAppInvite: true } : {}),
   };
   const fingerprint = JSON.stringify(data);
   if (!submissionId || submissionPayload !== fingerprint) submissionId = crypto.randomUUID();
@@ -192,6 +194,16 @@ async function submit(answer) {
     $('invitation').removeAttribute('aria-busy');
   }
   if (saved) show('thanks');
+}
+
+function updateDeliveryFields() {
+  const postalFields = $('postal-fields');
+  const useWhatsApp = $('whatsapp-invite')?.checked === true;
+  if (postalFields) {
+    postalFields.hidden = useWhatsApp;
+    postalFields.disabled = useWhatsApp;
+  }
+  if (!useWhatsApp) void startAutocomplete();
 }
 
 async function startAutocomplete() {
@@ -271,6 +283,10 @@ $('guests-form').addEventListener('submit', (event) => {
   show('address');
 });
 $('recipient').addEventListener('input', () => { $('recipient').dataset.generated = 'false'; });
+$('whatsapp-invite')?.addEventListener('change', () => {
+  error('address-error');
+  updateDeliveryFields();
+});
 $('invitation').addEventListener('input', () => { submissionId = undefined; });
 $('address-form').addEventListener('submit', (event) => { event.preventDefault(); void submit('yes'); });
 window.addEventListener('hashchange', () => { if (invitation) show(location.hash.slice(1), { navigate: false }); });
@@ -294,6 +310,10 @@ async function initialise() {
       $('decline-button').textContent = 'Sorry, I can’t make it';
     }
     $('existing-response').hidden = !invitation.response;
+    if ($('whatsapp-option')) {
+      $('whatsapp-option').hidden = !invitation.supportsWhatsAppInvite;
+      $('whatsapp-invite').checked = invitation.supportsWhatsAppInvite && invitation.response?.whatsAppInvite === true;
+    }
     if (invitation.response?.address) {
       for (const [key, value] of Object.entries(invitation.response.address)) if ($(key)) $(key).value = value;
     }

@@ -26,7 +26,7 @@ test('compiled Worker saves, reloads, retries and declines against an isolated S
     const hash = createHash('sha256').update(token).digest('hex');
     const guestHeaders = ['Guest ID', 'Household ID', 'Display name', 'Guest type', 'Plus-one for guest ID', 'Plus-one offered', 'Attendance', 'Updated at', 'Setup notes'];
     const inviteHeaders = ['Household ID', 'Attendees', 'Greeting', 'Token hash', 'Link issued at', 'Link revoked?', 'Setup notes'];
-    const responseHeaders = ['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID'];
+    const responseHeaders = ['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID', 'Invitation delivery'];
     const legacy = () => Array(9).fill('');
     const tables = {
       Guests: [[...legacy(), ...guestHeaders],
@@ -79,19 +79,32 @@ test('compiled Worker saves, reloads, retries and declines against an isolated S
     };
     const initial = await call('invitation', {});
     assert.equal(initial.status, 200); assert.equal(initial.body.guests.length, 2);
+    assert.equal(initial.body.supportsWhatsAppInvite, true);
     assert.equal((await call('invitation', { invite: 'A'.repeat(43) })).status, 401);
     const reply = { submissionId: randomUUID(), answer: 'yes', guestIds: ['G1'], plusOnes: [{ id: 'G3', name: '' }], address: { recipient: 'Jamie', line1: '1 Test Lane', line2: '', city: 'Nottingham', region: '', postcode: 'NG1 1AA', country: 'United Kingdom' } };
     assert.equal((await call('response', reply)).body.saved, true);
     assert.equal(tables.Responses[1][1], 'Partial');
+    assert.equal(tables.Responses[1][11], 'Post');
     assert.equal(tables.Guests[1][15], 'Attending'); assert.equal(tables.Guests[2][15], 'Declined'); assert.equal(tables.Guests[3][15], 'Attending');
     assert.equal((await call('response', reply)).body.saved, true); assert.equal(writes, 1);
     const returning = await call('invitation', {});
     assert.equal(returning.body.response.address.line1, '1 Test Lane'); assert.equal(returning.body.response.plusOnes[0].name, '');
+    const whatsAppReply = { ...reply, submissionId: randomUUID(), address: null, whatsAppInvite: true };
+    assert.equal((await call('response', whatsAppReply)).body.saved, true);
+    assert.equal((await call('response', whatsAppReply)).body.saved, true);
+    assert.equal(writes, 2);
+    assert.deepEqual(tables.Responses[1].slice(2, 9), Array(7).fill(''));
+    assert.equal(tables.Responses[1][11], 'WhatsApp');
+    const whatsAppReturning = (await call('invitation', {})).body.response;
+    assert.deepEqual(whatsAppReturning.guestIds, ['G1']);
+    assert.equal(whatsAppReturning.address, null);
+    assert.equal(whatsAppReturning.whatsAppInvite, true);
     failNextWrite = true;
     const decline = { submissionId: randomUUID(), answer: 'no', guestIds: [], plusOnes: [], address: null };
-    assert.equal((await call('response', decline)).status, 503); assert.equal(writes, 1);
-    assert.equal((await call('response', decline)).body.saved, true); assert.equal(writes, 2);
+    assert.equal((await call('response', decline)).status, 503); assert.equal(writes, 2);
+    assert.equal((await call('response', decline)).body.saved, true); assert.equal(writes, 3);
     assert.equal(tables.Responses[1][1], 'No'); assert.equal(tables.Responses[1][3], '');
+    assert.equal(tables.Responses[1][11], '');
     assert.equal((await call('invitation', {})).body.response.address, null);
   } finally {
     await runtime?.dispose();

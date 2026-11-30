@@ -15,7 +15,7 @@
     <meta property="og:image:height" content="854">
     <link rel="preload" href="../assets/fonts/caladea-regular.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="stylesheet" href="../styles.css">
-    <script type="module" src="../app.js"></script>
+    <script type="module" src="../app.js?v=invitation-delivery"></script>
   </head>
   <body>
     <div id="preview-banner" class="preview-banner" hidden>Local preview · sample guests · nothing is sent</div>
@@ -66,32 +66,37 @@
           <form id="guests-form">
             <fieldset class="guest-list"><legend class="sr-only">Guests attending</legend><div id="guest-options"></div></fieldset>
             <p id="guests-error" class="error" role="alert" hidden></p>
-            <button type="submit" class="button button--primary">Continue to your address <span aria-hidden="true">→</span></button>
+            <button type="submit" class="button button--primary">Continue <span aria-hidden="true">→</span></button>
           </form>
           <p class="small-note">Can’t all make it? Just leave those names unticked.</p>
         </section>
 
         <section id="address-view" class="view" hidden aria-labelledby="address-title">
-          <p class="eyebrow">SOMETHING LOVELY IN THE POST</p>
+          <p class="eyebrow">YOUR INVITATION</p>
           <h1 id="address-title" tabindex="-1">Where shall we send<br class="desktop-break"> your invitation?</h1>
-          <p>Leave us a postal address and we’ll take care of the rest.</p>
           <form id="address-form">
-            <label class="field">Names on the envelope<input name="recipient" id="recipient" autocomplete="name" required maxlength="200"></label>
-            <div id="address-search" class="address-search" hidden>
-              <p class="field-label" id="address-search-label">Find your address</p>
-              <div id="autocomplete-container"></div>
-              <p class="small-note" id="autocomplete-help" role="status" aria-live="polite">Choose an address, then check the details below.</p>
+            <div class="guest-row" id="whatsapp-option" hidden>
+              <label class="guest-choice"><input id="whatsapp-invite" name="whatsappInvite" type="checkbox"> <span>We live a long way away, please send our invite on WhatsApp</span></label>
             </div>
-            <div class="address-divider"><span>Your postal address</span></div>
-            <label class="field">Address line 1<input name="line1" id="line1" autocomplete="address-line1" required maxlength="200"></label>
-            <label class="field"><span>Address line 2 <span class="optional">(optional)</span></span><input name="line2" id="line2" autocomplete="address-line2" maxlength="200"></label>
-            <div class="field-pair">
-              <label class="field">Town / city<input name="city" id="city" autocomplete="address-level2" required maxlength="100"></label>
-              <label class="field">Postcode<input name="postcode" id="postcode" autocomplete="postal-code" maxlength="30"></label>
-            </div>
-            <label class="field"><span>County / region <span class="optional">(optional)</span></span><input name="region" id="region" autocomplete="address-level1" maxlength="100"></label>
-            <label class="field">Country<input name="country" id="country" autocomplete="country-name" required maxlength="100" value="United Kingdom"></label>
-            <p class="small-note privacy-note">Just for your invitation and wedding correspondence.</p>
+            <fieldset id="postal-fields" class="postal-fields">
+              <legend class="sr-only">Your postal address</legend>
+              <label class="field">Names on the envelope<input name="recipient" id="recipient" autocomplete="name" required maxlength="200"></label>
+              <div id="address-search" class="address-search" hidden>
+                <p class="field-label" id="address-search-label">Find your address</p>
+                <div id="autocomplete-container"></div>
+                <p class="small-note" id="autocomplete-help" role="status" aria-live="polite">Choose an address, then check the details below.</p>
+              </div>
+              <div class="address-divider"><span>Your postal address</span></div>
+              <label class="field">Address line 1<input name="line1" id="line1" autocomplete="address-line1" required maxlength="200"></label>
+              <label class="field"><span>Address line 2 <span class="optional">(optional)</span></span><input name="line2" id="line2" autocomplete="address-line2" maxlength="200"></label>
+              <div class="field-pair">
+                <label class="field">Town / city<input name="city" id="city" autocomplete="address-level2" required maxlength="100"></label>
+                <label class="field">Postcode<input name="postcode" id="postcode" autocomplete="postal-code" maxlength="30"></label>
+              </div>
+              <label class="field"><span>County / region <span class="optional">(optional)</span></span><input name="region" id="region" autocomplete="address-level1" maxlength="100"></label>
+              <label class="field">Country<input name="country" id="country" autocomplete="country-name" required maxlength="100" value="United Kingdom"></label>
+              <p class="small-note privacy-note">Just for your invitation and wedding correspondence.</p>
+            </fieldset>
             <p id="address-error" class="error" role="alert" hidden></p>
             <button type="submit" class="button button--primary" id="send-acceptance">Send our reply <span aria-hidden="true">↗</span></button>
           </form>

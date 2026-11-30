@@ -3,7 +3,7 @@ import { HttpError } from './logic.mjs';
 const headers = {
   Guests: ['Guest ID', 'Household ID', 'Display name', 'Guest type', 'Plus-one for guest ID', 'Plus-one offered', 'Attendance', 'Updated at', 'Setup notes'],
   Invites: ['Household ID', 'Attendees', 'Greeting', 'Token hash', 'Link issued at', 'Link revoked?', 'Setup notes'],
-  Responses: ['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID'],
+  Responses: ['Household ID', 'Response', 'Postal recipient', 'Address line 1', 'Address line 2', 'Town / city', 'Region', 'Postcode', 'Country', 'Updated at', 'Submission ID', 'Invitation delivery'],
 };
 
 const encode = (value) => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
@@ -55,7 +55,7 @@ export class Sheets {
       : headers.Guests;
     if ([guestTitle, 'Invites', 'Responses'].some((title) => !sheets[title])) throw new HttpError(503, 'The guest-list tabs need checking.');
     const params = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE' });
-    for (const [title, end] of [[guestTitle, guestOffset ? 'R' : 'I'], ['Invites', 'G'], ['Responses', 'K']]) params.append('ranges', `${title.includes(' ') ? `'${title}'` : title}!A1:${end}${sheets[title].gridProperties.rowCount}`);
+    for (const [title, end] of [[guestTitle, guestOffset ? 'R' : 'I'], ['Invites', 'G'], ['Responses', 'L']]) params.append('ranges', `${title.includes(' ') ? `'${title}'` : title}!A1:${end}${sheets[title].gridProperties.rowCount}`);
     const result = await this.request(`/values:batchGet?${params}`);
     const tables = {};
     Object.keys(headers).forEach((title, index) => {

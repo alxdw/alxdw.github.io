@@ -42,8 +42,10 @@ export async function resolveInvitation(data, token) {
 
 export function publicInvitation(group) {
   const { householdId, invite, named, extras, response } = group;
+  const whatsAppInvite = response?.Response !== 'No' && response?.['Invitation delivery'] === 'WhatsApp';
   return {
     householdId,
+    supportsWhatsAppInvite: true,
     greeting: String(invite.Greeting || ''),
     guests: named.map((guest) => {
       const slot = extras.find((row) => row['Plus-one for guest ID'] === guest['Guest ID']);
@@ -53,7 +55,8 @@ export function publicInvitation(group) {
       answer: response.Response === 'No' ? 'no' : 'yes',
       guestIds: named.filter((guest) => guest.Attendance === 'Attending').map((guest) => guest['Guest ID']),
       plusOnes: extras.filter((guest) => guest.Attendance === 'Attending').map((guest) => ({ id: guest['Guest ID'], name: guest['Display name'] || '' })),
-      address: response.Response === 'No' ? null : {
+      ...(whatsAppInvite ? { whatsAppInvite: true } : {}),
+      address: response.Response === 'No' || whatsAppInvite ? null : {
         recipient: response['Postal recipient'] || '', line1: response['Address line 1'] || '',
         line2: response['Address line 2'] || '', city: response['Town / city'] || '', region: response.Region || '',
         postcode: response.Postcode || '', country: response.Country || '',
@@ -71,11 +74,12 @@ function text(value, max, label, required = false) {
 
 export function validateReply(group, input) {
   if (!['yes', 'no'].includes(input.answer)) throw new HttpError(400, 'Please choose your response.');
+  if (input.whatsAppInvite !== undefined && typeof input.whatsAppInvite !== 'boolean') throw new HttpError(400, 'Please check how you’d like to receive your invitation.');
   if (typeof input.submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.submissionId)) throw new HttpError(400, 'Please try submitting your reply again.');
   if (!Array.isArray(input.guestIds) || !Array.isArray(input.plusOnes) || input.guestIds.length > group.named.length || input.plusOnes.length > group.extras.length) throw new HttpError(400, 'Please check your guest selection.');
   if (new Set(input.guestIds).size !== input.guestIds.length) throw new HttpError(400, 'Please check your guest selection.');
   if (input.answer === 'no') {
-    if (input.guestIds.length || input.plusOnes.length || input.address !== null) throw new HttpError(400, 'A decline cannot include attending guests or an address.');
+    if (input.guestIds.length || input.plusOnes.length || input.address !== null || input.whatsAppInvite) throw new HttpError(400, 'A decline cannot include attending guests or invitation delivery details.');
     return { submissionId: input.submissionId, answer: 'no', guestIds: [], plusOnes: [], address: null, summary: 'No' };
   }
   if (!input.guestIds.length || input.guestIds.some((id) => !group.named.some((guest) => guest['Guest ID'] === id))) throw new HttpError(400, 'Please select a guest on your invitation.');
@@ -87,13 +91,18 @@ export function validateReply(group, input) {
     return { id: person.id, name: text(person.name, 100, 'your guest’s name') };
   });
   if (new Set(plusOnes.map((person) => person.id)).size !== plusOnes.length) throw new HttpError(400, 'Please check your additional guests.');
+  const summary = input.guestIds.length === group.named.length ? 'Yes' : 'Partial';
+  if (input.whatsAppInvite) {
+    if (input.address !== null) throw new HttpError(400, 'A WhatsApp invitation does not need a postal address.');
+    return { submissionId: input.submissionId, answer: 'yes', guestIds: [...input.guestIds], plusOnes, address: null, summary, whatsAppInvite: true };
+  }
   if (!input.address || typeof input.address !== 'object') throw new HttpError(400, 'Please add your postal address.');
   const address = {};
   for (const [field, max, required] of [['recipient', 200, true], ['line1', 200, true], ['line2', 200, false], ['city', 100, true], ['region', 100, false], ['postcode', 30, false], ['country', 100, true]]) {
     address[field] = text(input.address[field], max, `your ${field === 'line1' ? 'address' : field}`, required);
   }
   if (/^(united kingdom|uk|gb|great britain)$/i.test(address.country) && !address.postcode) throw new HttpError(400, 'Please add your postcode.');
-  return { submissionId: input.submissionId, answer: 'yes', guestIds: [...input.guestIds], plusOnes, address, summary: input.guestIds.length === group.named.length ? 'Yes' : 'Partial' };
+  return { submissionId: input.submissionId, answer: 'yes', guestIds: [...input.guestIds], plusOnes, address, summary };
 }
 
 export function buildWrites(data, group, reply, now = new Date().toISOString()) {
@@ -114,7 +123,8 @@ export function buildWrites(data, group, reply, now = new Date().toISOString()) 
     if (plus) writes.push(cellWrite(data.guestSheetId, guest._row, columns.name, [plus.name]));
   }
   const address = reply.address || {};
-  const values = [group.householdId, reply.summary, address.recipient || '', address.line1 || '', address.line2 || '', address.city || '', address.region || '', address.postcode || '', address.country || '', now, reply.submissionId];
+  const delivery = reply.whatsAppInvite ? 'WhatsApp' : reply.address ? 'Post' : '';
+  const values = [group.householdId, reply.summary, address.recipient || '', address.line1 || '', address.line2 || '', address.city || '', address.region || '', address.postcode || '', address.country || '', now, reply.submissionId, delivery];
   let row = group.response?._row;
   if (row === undefined) {
     // Never overwrite an unrelated/incomplete existing response row.
