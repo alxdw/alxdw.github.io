@@ -1,3 +1,5 @@
+import { hasPostalAddress, invitationAddressError } from '../address.mjs';
+
 export class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -65,10 +67,10 @@ export function publicInvitation(group) {
   };
 }
 
-function text(value, max, label, required = false) {
+function text(value, max, label) {
   if (typeof value !== 'string') throw new HttpError(400, `Please check ${label}.`);
   const result = value.trim();
-  if ((required && !result) || result.length > max || /[\u0000-\u001f\u007f]/.test(result)) throw new HttpError(400, `Please check ${label}.`);
+  if (result.length > max || /[\u0000-\u001f\u007f]/.test(result)) throw new HttpError(400, `Please check ${label}.`);
   return result;
 }
 
@@ -96,12 +98,11 @@ export function validateReply(group, input) {
     if (input.address !== null) throw new HttpError(400, 'A WhatsApp invitation does not need a postal address.');
     return { submissionId: input.submissionId, answer: 'yes', guestIds: [...input.guestIds], plusOnes, address: null, summary, whatsAppInvite: true };
   }
-  if (!input.address || typeof input.address !== 'object') throw new HttpError(400, 'Please add your postal address.');
+  if (!hasPostalAddress(input.address)) throw new HttpError(400, invitationAddressError);
   const address = {};
-  for (const [field, max, required] of [['recipient', 200, true], ['line1', 200, true], ['line2', 200, false], ['city', 100, true], ['region', 100, false], ['postcode', 30, false], ['country', 100, true]]) {
-    address[field] = text(input.address[field], max, `your ${field === 'line1' ? 'address' : field}`, required);
+  for (const [field, max] of [['recipient', 200], ['line1', 200], ['line2', 200], ['city', 100], ['region', 100], ['postcode', 30], ['country', 100]]) {
+    address[field] = text(input.address[field], max, `your ${field === 'line1' ? 'address' : field}`);
   }
-  if (/^(united kingdom|uk|gb|great britain)$/i.test(address.country) && !address.postcode) throw new HttpError(400, 'Please add your postcode.');
   return { submissionId: input.submissionId, answer: 'yes', guestIds: [...input.guestIds], plusOnes, address, summary };
 }
 

@@ -15,7 +15,7 @@
     <meta property="og:image:height" content="854">
     <link rel="preload" href="../assets/fonts/caladea-regular.ttf" as="font" type="font/ttf" crossorigin>
     <link rel="stylesheet" href="../styles.css">
-    <script type="module" src="../app.js?v=invitation-delivery"></script>
+    <script type="module" src="../app.js?v=delivery-validation"></script>
   </head>
   <body>
     <div id="preview-banner" class="preview-banner" hidden>Local preview · sample guests · nothing is sent</div>
@@ -74,10 +74,11 @@
         <section id="address-view" class="view" hidden aria-labelledby="address-title">
           <p class="eyebrow">YOUR INVITATION</p>
           <h1 id="address-title" tabindex="-1">Where shall we send<br class="desktop-break"> your invitation?</h1>
-          <form id="address-form">
+          <form id="address-form" novalidate>
             <div class="guest-row" id="whatsapp-option" hidden>
               <label class="guest-choice"><input id="whatsapp-invite" name="whatsappInvite" type="checkbox"> <span>We live a long way away, please send our invite on WhatsApp</span></label>
             </div>
+            <p id="address-error" class="error" role="alert" tabindex="-1" hidden></p>
             <fieldset id="postal-fields" class="postal-fields">
               <legend class="sr-only">Your postal address</legend>
               <label class="field">Names on the envelope<input name="recipient" id="recipient" autocomplete="name" required maxlength="200"></label>
@@ -97,7 +98,6 @@
               <label class="field">Country<input name="country" id="country" autocomplete="country-name" required maxlength="100" value="United Kingdom"></label>
               <p class="small-note privacy-note">Just for your invitation and wedding correspondence.</p>
             </fieldset>
-            <p id="address-error" class="error" role="alert" hidden></p>
             <button type="submit" class="button button--primary" id="send-acceptance">Send our reply <span aria-hidden="true">↗</span></button>
           </form>
         </section>

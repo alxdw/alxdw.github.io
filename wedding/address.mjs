@@ -1,3 +1,12 @@
+export const invitationAddressError = "Oops - we need somewhere to send an invite, if you aren't sure where to send it, just tick WhatsApp and we'll be in touch!";
+
+export function hasPostalAddress(address) {
+  const filled = (field) => typeof address?.[field] === 'string' && Boolean(address[field].trim());
+  if (!['recipient', 'line1', 'city', 'country'].every(filled)) return false;
+  const isUK = /^(united kingdom(?: of great britain and northern ireland)?|u\.?k\.?|gb|great britain|england|scotland|wales|northern ireland)$/i.test(address.country.trim());
+  return !isUK || filled('postcode');
+}
+
 // Google's structured address components -> editable postal fields.
 export function addressFromComponents(components) {
   if (!Array.isArray(components)) return null;

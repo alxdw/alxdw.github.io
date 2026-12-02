@@ -4,6 +4,7 @@ import { webcrypto, randomBytes } from 'node:crypto';
 import { sha256, resolveInvitation, publicInvitation, validateReply, buildWrites } from '../logic.mjs';
 import worker, { WeddingStoreCore as WeddingStore } from '../service.mjs';
 import { Sheets } from '../sheets.mjs';
+import { invitationAddressError } from '../../address.mjs';
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const token = randomBytes(32).toString('base64url');
@@ -76,10 +77,11 @@ test('declines need no address; UK acceptance needs postcode; international post
   const group = await resolveInvitation(await fixture(), token);
   assert.equal(validateReply(group, no()).summary, 'No');
   assert.throws(() => validateReply(group, { ...no(), address }), { status: 400 });
-  assert.throws(() => validateReply(group, yes({ address: { ...address, postcode: '' } })), { status: 400 });
   assert.equal(validateReply(group, yes({ address: { ...address, country: 'Ireland', postcode: '' } })).summary, 'Yes');
-  assert.throws(() => validateReply(group, yes({ address: { ...address, line1: ' ' } })), { status: 400 });
-  assert.throws(() => validateReply(group, yes({ address: null })), { status: 400 });
+  for (const incompleteAddress of [null, {}, { ...address, line1: ' ' }, { ...address, city: '' }, { ...address, postcode: '' }, { ...address, country: 'Scotland', postcode: ' ' }]) {
+    assert.throws(() => validateReply(group, yes({ address: incompleteAddress })), { status: 400, message: invitationAddressError });
+  }
+  assert.equal(validateReply(group, yes({ address: null, whatsAppInvite: true })).whatsAppInvite, true);
   assert.throws(() => validateReply(group, yes({ whatsAppInvite: true })), { status: 400 });
   assert.throws(() => validateReply(group, { ...no(), whatsAppInvite: true }), { status: 400 });
 });

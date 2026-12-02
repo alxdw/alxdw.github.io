@@ -82,6 +82,8 @@ test('compiled Worker saves, reloads, retries and declines against an isolated S
     assert.equal(initial.body.supportsWhatsAppInvite, true);
     assert.equal((await call('invitation', { invite: 'A'.repeat(43) })).status, 401);
     const reply = { submissionId: randomUUID(), answer: 'yes', guestIds: ['G1'], plusOnes: [{ id: 'G3', name: '' }], address: { recipient: 'Jamie', line1: '1 Test Lane', line2: '', city: 'Nottingham', region: '', postcode: 'NG1 1AA', country: 'United Kingdom' } };
+    assert.equal((await call('response', { ...reply, address: { ...reply.address, line1: '' } })).status, 400);
+    assert.equal(writes, 0);
     assert.equal((await call('response', reply)).body.saved, true);
     assert.equal(tables.Responses[1][1], 'Partial');
     assert.equal(tables.Responses[1][11], 'Post');

@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { addressFromComponents } from './address.mjs';
+import { addressFromComponents, hasPostalAddress, invitationAddressError } from './address.mjs?v=delivery-validation';
 import { googleCalendarUrl } from './calendar.mjs';
 
 document.querySelectorAll('[data-calendar-google]').forEach((link) => { link.href = googleCalendarUrl(); });
@@ -161,6 +161,11 @@ async function submit(answer) {
   if (sending) return;
   const data = payload(answer);
   const errorId = answer === 'yes' ? 'address-error' : 'decline-error';
+  if (answer === 'yes' && !data.whatsAppInvite && !hasPostalAddress(data.address)) {
+    error(errorId, invitationAddressError);
+    $(errorId).focus();
+    return;
+  }
   error(errorId);
   sending = true;
   const button = answer === 'yes' ? $('send-acceptance') : $('send-decline');
