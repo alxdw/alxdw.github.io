@@ -298,7 +298,10 @@ window.addEventListener('hashchange', () => { if (invitation) show(location.hash
 
 async function initialise() {
   $('retry-access').hidden = true;
-  if (!preview && !/^[A-Za-z0-9_-]{43}$/.test(token)) return;
+  if (!preview && !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    $('access-message').textContent = 'Send us a WhatsApp for access.';
+    return;
+  }
   $('access-message').textContent = 'Opening your invitation…';
   try {
     if (preview) {
